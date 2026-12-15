@@ -17,6 +17,12 @@ def obtener_proveedor() -> Proveedor:
         from .claude import ProveedorClaude
 
         return ProveedorClaude(cfg["ANTHROPIC_API_KEY"], cfg["MODELO"] or "claude-haiku-5-5", cfg["TIMEOUT"])
+    if nombre == "gemini":
+        if not cfg["GEMINI_API_KEY"]:
+            return ProveedorReglas()
+        from .openai_compat import ProveedorGemini
+
+        return ProveedorGemini(cfg["GEMINI_API_KEY"], cfg["MODELO"], cfg["TIMEOUT"])
     if nombre == "openai":
         if not cfg["OPENAI_API_KEY"]:
             return ProveedorReglas()

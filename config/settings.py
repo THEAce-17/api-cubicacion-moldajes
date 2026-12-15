@@ -141,11 +141,13 @@ REST_FRAMEWORK = {
 }
 
 # --- Asistente con IA ---
-# LLM_PROVIDER: "claude" (Anthropic), "openai" (OpenAI o compatible: DeepSeek, Qwen, Groq...) o "reglas" (local, sin IA).
+# LLM_PROVIDER: "gemini" (Google, plan gratuito), "claude" (Anthropic), "openai" (OpenAI o compatible:
+# DeepSeek, Qwen, Groq...) o "reglas" (local, sin IA).
 # Sin clave configurada, el asistente usa automáticamente el intérprete local por reglas.
 ASISTENTE = {
-    "PROVEEDOR": os.getenv("LLM_PROVIDER", "claude").strip().lower(),
+    "PROVEEDOR": os.getenv("LLM_PROVIDER", "gemini").strip().lower(),
     "MODELO": os.getenv("LLM_MODEL", "").strip(),
+    "GEMINI_API_KEY": os.getenv("GEMINI_API_KEY", ""),
     "ANTHROPIC_API_KEY": os.getenv("ANTHROPIC_API_KEY", ""),
     "OPENAI_API_KEY": os.getenv("OPENAI_API_KEY", ""),
     "OPENAI_BASE_URL": os.getenv("OPENAI_BASE_URL", ""),

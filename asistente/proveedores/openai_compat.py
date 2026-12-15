@@ -8,6 +8,7 @@ soporte `response_format` con JSON Schema.
 
 from __future__ import annotations
 
+import json
 import logging
 
 import openai
@@ -53,6 +54,10 @@ class ProveedorOpenAICompat(Proveedor):
             raise ErrorProveedor("El proveedor de IA está saturado o sin saldo. Intenta más tarde.", reintentable=True) from e
         except openai.APITimeoutError as e:
             raise ErrorProveedor("El proveedor de IA tardó demasiado en responder.", reintentable=True) from e
+        except openai.BadRequestError as e:
+            # Algunos endpoints compatibles no aceptan JSON Schema estricto: reintento en modo JSON simple.
+            log.info("Esquema estricto rechazado (%s); reintentando en modo json_object", e.status_code)
+            return self._interpretar_json_simple(contenido)
         except openai.APIStatusError as e:
             log.warning("Proveedor OpenAI-compatible respondió %s", e.status_code)
             raise ErrorProveedor("El proveedor de IA rechazó la solicitud.") from e
@@ -77,3 +82,40 @@ class ProveedorOpenAICompat(Proveedor):
             tokens_entrada=getattr(uso, "prompt_tokens", 0) or 0,
             tokens_salida=getattr(uso, "completion_tokens", 0) or 0,
         )
+
+
+    def _interpretar_json_simple(self, contenido: list[dict]) -> Resultado:
+        esquema = json.dumps(PropuestaSalidaIA.model_json_schema(), ensure_ascii=False)
+        sistema = f"{SISTEMA}\nResponde SOLO con un objeto JSON válido que cumpla este JSON Schema:\n{esquema}"
+        try:
+            completion = self.cliente.chat.completions.create(
+                model=self.modelo,
+                messages=[{"role": "system", "content": sistema}, {"role": "user", "content": contenido}],
+                response_format={"type": "json_object"},
+            )
+        except openai.APIError as e:
+            raise ErrorProveedor("El proveedor de IA rechazó la solicitud.") from e
+        texto = completion.choices[0].message.content or ""
+        try:
+            propuesta = Propuesta.model_validate(PropuestaSalidaIA.model_validate_json(texto).model_dump())
+        except ValidationError as e:
+            raise ErrorProveedor("La IA devolvió una respuesta con formato inválido.") from e
+        uso = getattr(completion, "usage", None)
+        return Resultado(propuesta, self.nombre, self.modelo,
+                         getattr(uso, "prompt_tokens", 0) or 0, getattr(uso, "completion_tokens", 0) or 0)
+
+
+GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+
+class ProveedorGemini(ProveedorOpenAICompat):
+    """Google Gemini a través de su endpoint compatible con OpenAI (plan gratuito disponible).
+
+    Ojo: en el plan gratuito Google puede usar y revisar los datos enviados; usar solo datos de prueba."""
+
+    nombre = "gemini"
+
+    def __init__(self, api_key: str, modelo: str = "", timeout: float = 30.0, cliente=None):
+        if not api_key and cliente is None:
+            raise ErrorProveedor("Falta GEMINI_API_KEY en el servidor.")
+        super().__init__(api_key, modelo or "gemini-3.6-flash", GEMINI_BASE_URL, timeout, cliente)

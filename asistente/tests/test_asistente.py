@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import anthropic
+import openai
 import httpx2 as httpx
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -18,7 +19,7 @@ from asistente.models import ConsultaIA
 from asistente.prompts import SISTEMA
 from asistente.proveedores.base import ErrorProveedor, Imagen
 from asistente.proveedores.claude import ProveedorClaude
-from asistente.proveedores.openai_compat import ProveedorOpenAICompat
+from asistente.proveedores.openai_compat import GEMINI_BASE_URL, ProveedorGemini, ProveedorOpenAICompat
 from asistente.proveedores.reglas import ProveedorReglas
 from asistente.seguridad import EntradaInvalida, limpiar_texto, validar_imagen
 from cubicacion.models import Elemento, Obra
@@ -131,6 +132,28 @@ class OpenAICompatTests(SimpleTestCase):
         with self.assertRaises(ErrorProveedor):
             ProveedorOpenAICompat("", "modelo-x", cliente=cliente).interpretar("pilar")
 
+    def test_gemini_usa_endpoint_compatible_y_modelo_gratuito(self):
+        with mock.patch("asistente.proveedores.openai_compat.openai.OpenAI") as constructor:
+            p = ProveedorGemini("clave-de-prueba")
+        self.assertEqual((p.nombre, p.modelo), ("gemini", "gemini-3.6-flash"))
+        self.assertEqual(constructor.call_args.kwargs["base_url"], GEMINI_BASE_URL)
+        with self.assertRaises(ErrorProveedor):
+            ProveedorGemini("")
+
+    def test_respaldo_json_simple_si_rechaza_el_esquema(self):
+        req = httpx.Request("POST", "https://api.test")
+        rechazo = openai.BadRequestError("schema", response=httpx.Response(400, request=req), body=None)
+        create = mock.Mock(return_value=SimpleNamespace(
+            choices=[SimpleNamespace(message=SimpleNamespace(content=salida_ia().model_dump_json()))], usage=None))
+        cliente = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(parse=mock.Mock(side_effect=rechazo), create=create)))
+        r = ProveedorGemini("", cliente=cliente).interpretar("muro")
+        self.assertEqual(r.propuesta.elementos[0].tipo, "muro")
+        self.assertEqual(create.call_args.kwargs["response_format"], {"type": "json_object"})
+
+        create.return_value = SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="no es json"))], usage=None)
+        with self.assertRaises(ErrorProveedor):
+            ProveedorGemini("", cliente=cliente).interpretar("muro")
+
     def test_exige_modelo(self):
         with self.assertRaises(ErrorProveedor):
             ProveedorOpenAICompat("clave", "")
@@ -213,7 +236,7 @@ class InterpretarAPITests(APITestCase):
         proveedor.interpretar.return_value = SimpleNamespace(
             propuesta=ProveedorReglas().interpretar("muro de 3 por 2,4 espesor 20").propuesta,
             proveedor="claude", modelo="claude-haiku-5-5", tokens_entrada=100, tokens_salida=50)
-        limites = {"PROVEEDOR": "claude", "LIMITE_DIARIO_GLOBAL": 100, "LIMITE_DIARIO_USUARIO": 1,
+        limites = {"PROVEEDOR": "gemini", "LIMITE_DIARIO_GLOBAL": 100, "LIMITE_DIARIO_USUARIO": 1,
                    "MAX_CARACTERES": 2000, "MAX_IMAGEN_BYTES": 5 * 1024 * 1024}
         with override_settings(ASISTENTE=limites), mock.patch("asistente.servicio.obtener_proveedor", return_value=proveedor):
             primera = self.client.post(self.url, {"texto": "muro"}, format="json")

@@ -41,7 +41,7 @@ Nace de mi experiencia como maestro y supervisor de moldajes en edificación: la
 | Base de datos | SQLite (o PostgreSQL vía `DATABASE_URL`) |
 | Producción | Gunicorn + WhiteNoise, CORS con django-cors-headers |
 | Despliegue | Render (Blueprint `render.yaml`) |
-| IA | Anthropic Claude (Haiku 5.5) y proveedores compatibles con OpenAI · salidas estructuradas con Pydantic |
+| IA | Google Gemini (plan gratuito), Anthropic Claude y proveedores compatibles con OpenAI · salidas estructuradas con Pydantic |
 | Agentes | Model Context Protocol (SDK oficial `mcp` 2.x) |
 | CI | GitHub Actions |
 
@@ -134,7 +134,7 @@ Respuesta (resumida):
 ## Asistente con IA
 
 ```
-Texto o foto ──► Validación ──► Proveedor (Claude / OpenAI-compatible / reglas) ──► Propuesta validada
+Texto o foto ──► Validación ──► Proveedor (Gemini / Claude / OpenAI-compatible / reglas) ──► Propuesta validada
                  (tamaño, tipo                    salida estructurada                       │
                   real, EXIF)                       (JSON Schema)                   el usuario revisa
                                                                                           ▼
@@ -149,6 +149,7 @@ Texto o foto ──► Validación ──► Proveedor (Claude / OpenAI-compatib
 
 **Proveedores intercambiables** (patrón Adapter, variable `LLM_PROVIDER`):
 
+- `gemini` (por defecto): Google Gemini por su endpoint compatible con OpenAI, modelo `gemini-3.6-flash`. Tiene **plan gratuito**, pero en ese plan Google puede usar y revisar los datos enviados: úsalo solo con datos de prueba.
 - `claude`: Anthropic, modelo por defecto `claude-haiku-5-5` (rápido, económico y con visión).
 - `openai`: OpenAI o cualquier API compatible (DeepSeek, Qwen, Groq...) con `OPENAI_BASE_URL` y `LLM_MODEL`.
 - `reglas`: intérprete local sin IA. Es el respaldo automático cuando no hay clave y la línea base de las evaluaciones.
@@ -169,7 +170,7 @@ Texto o foto ──► Validación ──► Proveedor (Claude / OpenAI-compatib
 
 ```bash
 python manage.py evaluar_asistente --proveedor reglas   # línea base local
-python manage.py evaluar_asistente                       # proveedor configurado (Claude/OpenAI)
+python manage.py evaluar_asistente                       # proveedor configurado (Gemini/Claude/OpenAI)
 ```
 
 | Proveedor | Exactitud por caso | Precisión | Recall |
@@ -195,7 +196,7 @@ El archivo `render.yaml` deja el servicio listo para [Render](https://render.com
 
 1. En Render: **New → Blueprint** y elegir este repositorio.
 2. Render instala dependencias, genera una `SECRET_KEY` segura y levanta la API con Gunicorn.
-3. Variables relevantes: `DEBUG=False`, `CORS_ALLOWED_ORIGINS` (dominios del frontend que pueden consumir la API), `LLM_PROVIDER` y `ANTHROPIC_API_KEY` (se ingresa a mano en Render, nunca en el repositorio).
+3. Variables relevantes: `DEBUG=False`, `CORS_ALLOWED_ORIGINS` (dominios del frontend que pueden consumir la API), `LLM_PROVIDER` y `GEMINI_API_KEY` (se ingresa a mano en Render, nunca en el repositorio).
 
 > En el plan gratuito la base SQLite se reinicia con cada despliegue y se recargan los datos demo. Para datos permanentes basta con definir `DATABASE_URL` apuntando a un PostgreSQL.
 
