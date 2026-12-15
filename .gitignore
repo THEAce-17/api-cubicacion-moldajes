@@ -1,0 +1,19 @@
+# Entorno virtual y secretos
+venv/
+.venv/
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Django
+db.sqlite3
+staticfiles/
+*.log
+
+# Editores / sistema
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
