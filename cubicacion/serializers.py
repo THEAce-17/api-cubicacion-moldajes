@@ -82,3 +82,15 @@ class CalculoResultadoSerializer(serializers.Serializer):
     cantidad = serializers.IntegerField()
     volumen_m3 = serializers.CharField()
     moldaje_m2 = serializers.CharField()
+
+
+class ElementoLoteSerializer(serializers.ModelSerializer):
+    """Elemento dentro de una carga en lote (la obra viene de la URL)."""
+
+    class Meta:
+        model = Elemento
+        fields = ["tipo", "codigo", "piso", "largo", "ancho", "alto", "cantidad"]
+
+
+class LoteSerializer(serializers.Serializer):
+    elementos = ElementoLoteSerializer(many=True, allow_empty=False, max_length=50)

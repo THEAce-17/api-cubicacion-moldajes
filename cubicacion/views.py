@@ -1,6 +1,7 @@
 from decimal import ROUND_HALF_UP, Decimal
 
 from drf_spectacular.utils import extend_schema
+from django.db import transaction
 from rest_framework import generics, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -11,6 +12,7 @@ from .serializers import (
     CalculoRapidoSerializer,
     CalculoResultadoSerializer,
     ElementoSerializer,
+    LoteSerializer,
     ObraSerializer,
     RegistroSerializer,
 )
@@ -80,6 +82,19 @@ class ObraViewSet(viewsets.ModelViewSet):
                 "total": int(costo_hormigon + costo_moldaje),
             },
         })
+
+
+    @extend_schema(request=LoteSerializer, responses={201: ElementoSerializer(many=True)})
+    @action(detail=True, methods=["post"], url_path="elementos-lote")
+    def elementos_lote(self, request, pk=None):
+        """Crea varios elementos a la vez en una transacción (todo o nada). Máximo 50.
+        Es el paso de confirmación de las propuestas del asistente con IA."""
+        obra = self.get_object()  # garantiza que la obra pertenece al usuario
+        lote = LoteSerializer(data=request.data)
+        lote.is_valid(raise_exception=True)
+        with transaction.atomic():
+            creados = [Elemento.objects.create(obra=obra, **datos) for datos in lote.validated_data["elementos"]]
+        return Response(ElementoSerializer(creados, many=True, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 
 class ElementoViewSet(viewsets.ModelViewSet):

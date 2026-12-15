@@ -25,7 +25,9 @@ Nace de mi experiencia como maestro y supervisor de moldajes en edificación: la
 - **Cálculo rápido sin cuenta**: `POST /api/calcular/` para cubicar un elemento sin guardarlo.
 - **Filtros, búsqueda, orden y paginación** (`?tipo=muro`, `?search=M-1`, `?ordering=codigo`).
 - **Documentación interactiva** con Swagger UI y ReDoc (OpenAPI 3).
-- **19 tests automatizados** que corren en GitHub Actions en cada `push`.
+- **Asistente con IA**: describe elementos en lenguaje de obra ("muro de 6 por 2,40, espesor 20") o sube la foto de un plano, y recibe una propuesta validada para confirmar.
+- **Servidor MCP**: Claude, ChatGPT o Gemini pueden consultar y cubicar tus obras como herramientas.
+- **53 tests automatizados** y **evaluación del asistente** con 30 casos reales de obra, en GitHub Actions en cada `push`.
 
 ## Tecnologías
 
@@ -39,6 +41,8 @@ Nace de mi experiencia como maestro y supervisor de moldajes en edificación: la
 | Base de datos | SQLite (o PostgreSQL vía `DATABASE_URL`) |
 | Producción | Gunicorn + WhiteNoise, CORS con django-cors-headers |
 | Despliegue | Render (Blueprint `render.yaml`) |
+| IA | Anthropic Claude (Haiku 5.5) y proveedores compatibles con OpenAI · salidas estructuradas con Pydantic |
+| Agentes | Model Context Protocol (SDK oficial `mcp` 2.x) |
 | CI | GitHub Actions |
 
 ## Cómo se calcula
@@ -127,13 +131,71 @@ Respuesta (resumida):
 }
 ```
 
+## Asistente con IA
+
+```
+Texto o foto ──► Validación ──► Proveedor (Claude / OpenAI-compatible / reglas) ──► Propuesta validada
+                 (tamaño, tipo                    salida estructurada                       │
+                  real, EXIF)                       (JSON Schema)                   el usuario revisa
+                                                                                          ▼
+                                                     POST /api/obras/{id}/elementos-lote/ (todo o nada)
+```
+
+| Endpoint | Descripción |
+|----------|-------------|
+| `GET /api/asistente/estado/` | Proveedor activo y si acepta imágenes |
+| `POST /api/asistente/interpretar/` | Texto y/o imagen → propuesta (no guarda nada) |
+| `POST /api/obras/{id}/elementos-lote/` | Confirma la propuesta: crea hasta 50 elementos en una transacción |
+
+**Proveedores intercambiables** (patrón Adapter, variable `LLM_PROVIDER`):
+
+- `claude`: Anthropic, modelo por defecto `claude-haiku-5-5` (rápido, económico y con visión).
+- `openai`: OpenAI o cualquier API compatible (DeepSeek, Qwen, Groq...) con `OPENAI_BASE_URL` y `LLM_MODEL`.
+- `reglas`: intérprete local sin IA. Es el respaldo automático cuando no hay clave y la línea base de las evaluaciones.
+
+### Seguridad (OWASP Top 10 para aplicaciones LLM, 2026)
+
+| Riesgo | Medida |
+|--------|--------|
+| Inyección de prompt | Instrucciones de sistema separadas; la entrada del usuario va delimitada y se trata como dato; se eliminan intentos de cerrar el delimitador |
+| Agencia excesiva | El modelo **no tiene permisos de escritura**: solo propone. Guardar exige la confirmación del usuario |
+| Manejo inseguro de la salida | Salida estructurada con JSON Schema y **validación en el servidor** con Pydantic (tipos, rangos, máximo 50 elementos) |
+| Divulgación de información sensible | Las claves viven solo en el servidor; las imágenes se re-codifican (se elimina EXIF/GPS); la auditoría no guarda textos ni imágenes |
+| Consumo sin límite | Límite por usuario (20/hora), tope diario global y por usuario, máximo 2.000 caracteres y 5 MB por imagen, timeouts y reintentos acotados |
+
+### Evaluaciones
+
+`asistente/evals/casos.json` contiene 30 descripciones reales de obra: casos básicos, varios elementos, unidades mixtas, lenguaje coloquial, un intento de inyección y un texto sin elementos.
+
+```bash
+python manage.py evaluar_asistente --proveedor reglas   # línea base local
+python manage.py evaluar_asistente                       # proveedor configurado (Claude/OpenAI)
+```
+
+| Proveedor | Exactitud por caso | Precisión | Recall |
+|-----------|-------------------|-----------|--------|
+| Reglas (sin IA) | 83% | 97% | 85% |
+
+CI exige que el intérprete local no baje del 80%. Los casos que fallan las reglas son de lenguaje natural ("dos cuarenta de alto", "siete y medio por cinco"), justo donde aporta el modelo de lenguaje.
+
+## Servidor MCP
+
+El paquete `mcp_server/` expone la API como herramientas del [Model Context Protocol](https://modelcontextprotocol.io):
+
+| Herramienta | Tipo |
+|-------------|------|
+| `listar_obras`, `resumen_obra`, `calcular_elemento`, `interpretar_descripcion` | Solo lectura |
+| `crear_obra`, `agregar_elementos` | Escritura (sin borrado; el cliente pide confirmación) |
+
+En Windows, `configurar_mcp_claude.bat` lo registra en Claude Desktop (con respaldo de la configuración). Después puedes pedirle a Claude: *"lista mis obras"* o *"agrega a la obra 1 un muro de 6 por 2,40 de 20"*.
+
 ## Despliegue en Render
 
 El archivo `render.yaml` deja el servicio listo para [Render](https://render.com):
 
 1. En Render: **New → Blueprint** y elegir este repositorio.
 2. Render instala dependencias, genera una `SECRET_KEY` segura y levanta la API con Gunicorn.
-3. Variables relevantes: `DEBUG=False`, `CORS_ALLOWED_ORIGINS` (dominios del frontend que pueden consumir la API).
+3. Variables relevantes: `DEBUG=False`, `CORS_ALLOWED_ORIGINS` (dominios del frontend que pueden consumir la API), `LLM_PROVIDER` y `ANTHROPIC_API_KEY` (se ingresa a mano en Render, nunca en el repositorio).
 
 > En el plan gratuito la base SQLite se reinicia con cada despliegue y se recargan los datos demo. Para datos permanentes basta con definir `DATABASE_URL` apuntando a un PostgreSQL.
 
@@ -143,7 +205,7 @@ El archivo `render.yaml` deja el servicio listo para [Render](https://render.com
 python manage.py test
 ```
 
-Cubren las fórmulas de cubicación (verificadas a mano), la autenticación, que un usuario no pueda ver ni modificar obras ajenas, las validaciones de medidas y el cálculo del presupuesto.
+Cubren las fórmulas de cubicación (verificadas a mano), la autenticación, que un usuario no pueda ver ni modificar obras ajenas, las validaciones de medidas, el presupuesto, el asistente (proveedores simulados, seguridad de entradas, límites de costo, auditoría, confirmación en lote) y el servidor MCP (con una API simulada).
 
 ## Estructura
 
@@ -157,6 +219,14 @@ api-cubicacion-moldajes/
 │   ├── views.py            # ViewSets y endpoint de cálculo rápido
 │   ├── management/commands/cargar_demo.py
 │   └── tests/
+├── asistente/
+│   ├── proveedores/        # Adaptadores: claude, openai_compat, reglas (+ fábrica)
+│   ├── evals/              # 30 casos de obra + evaluador (exactitud, precisión, recall)
+│   ├── esquemas.py         # Contrato de salida (Pydantic)
+│   ├── prompts.py          # Instrucciones del sistema
+│   ├── seguridad.py        # Validación de texto e imágenes
+│   └── servicio.py         # Caso de uso: límites, proveedor y auditoría
+├── mcp_server/             # Servidor MCP (herramientas sobre la API)
 ├── scripts/generar_env.py
 ├── .github/workflows/tests.yml
 └── *.bat                   # Scripts de instalación y ejecución para Windows
@@ -167,6 +237,7 @@ api-cubicacion-moldajes/
 - [x] Despliegue en la nube (Render)
 - [ ] Base de datos PostgreSQL permanente
 - [ ] Pilares circulares y losas con vanos
+- [x] Asistente con IA (texto y fotos de planos) y servidor MCP
 - [ ] Cuantía de acero (kg) por elemento
 - [ ] Exportar resumen a PDF y Excel
 

@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     # Propias
     "cubicacion",
+    "asistente",
 ]
 
 MIDDLEWARE = [
@@ -134,6 +135,34 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_THROTTLE_RATES": {
+        "asistente": os.getenv("ASISTENTE_RATE", "20/hour"),
+    },
+}
+
+# --- Asistente con IA ---
+# LLM_PROVIDER: "claude" (Anthropic), "openai" (OpenAI o compatible: DeepSeek, Qwen, Groq...) o "reglas" (local, sin IA).
+# Sin clave configurada, el asistente usa automáticamente el intérprete local por reglas.
+ASISTENTE = {
+    "PROVEEDOR": os.getenv("LLM_PROVIDER", "claude").strip().lower(),
+    "MODELO": os.getenv("LLM_MODEL", "").strip(),
+    "ANTHROPIC_API_KEY": os.getenv("ANTHROPIC_API_KEY", ""),
+    "OPENAI_API_KEY": os.getenv("OPENAI_API_KEY", ""),
+    "OPENAI_BASE_URL": os.getenv("OPENAI_BASE_URL", ""),
+    "TIMEOUT": float(os.getenv("LLM_TIMEOUT", "30")),
+    "MAX_CARACTERES": 2000,
+    "MAX_IMAGEN_BYTES": 5 * 1024 * 1024,
+    "LIMITE_DIARIO_GLOBAL": int(os.getenv("ASISTENTE_LIMITE_DIARIO", "200")),
+    "LIMITE_DIARIO_USUARIO": int(os.getenv("ASISTENTE_LIMITE_USUARIO", "30")),
+}
+DATA_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
+FILE_UPLOAD_MAX_MEMORY_SIZE = 6 * 1024 * 1024
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"consola": {"class": "logging.StreamHandler"}},
+    "loggers": {"asistente": {"handlers": ["consola"], "level": "INFO"}},
 }
 
 SIMPLE_JWT = {

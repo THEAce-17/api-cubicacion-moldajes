@@ -17,3 +17,6 @@ staticfiles/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Reportes locales de evaluación
+evaluacion_*.md

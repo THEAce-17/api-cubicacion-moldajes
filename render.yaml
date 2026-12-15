@@ -18,3 +18,7 @@ services:
         value: "False"
       - key: CORS_ALLOWED_ORIGINS
         value: https://theace-17.github.io,http://localhost:5173
+      - key: LLM_PROVIDER
+        value: claude
+      - key: ANTHROPIC_API_KEY
+        sync: false  # se ingresa a mano en el panel de Render; nunca en el repositorio

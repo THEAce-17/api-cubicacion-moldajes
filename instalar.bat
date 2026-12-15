@@ -19,7 +19,7 @@ call venv\Scripts\activate.bat
 
 echo [2/5] Instalando dependencias...
 python -m pip install --upgrade pip --quiet
-pip install -r requirements.txt --quiet
+pip install -r requirements.txt -r requirements-mcp.txt --quiet
 if errorlevel 1 goto error
 
 echo [3/5] Creando archivo .env...

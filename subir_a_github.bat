@@ -16,7 +16,7 @@ echo.
 
 rem Activar GitHub Actions (tests automaticos)
 if not exist .github\workflows mkdir .github\workflows
-if not exist .github\workflows\tests.yml copy scripts\ci\tests.yml .github\workflows\tests.yml >nul
+copy /y scripts\ci\tests.yml .github\workflows\tests.yml >nul
 
 set MSG=API REST de cubicacion y moldajes: obras, elementos, JWT, Swagger y tests
 if exist .git set MSG=Actualizacion del proyecto
