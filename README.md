@@ -32,7 +32,9 @@ Nace de mi experiencia como maestro y supervisor de moldajes en edificación: la
 | Autenticación | djangorestframework-simplejwt |
 | Documentación | drf-spectacular (OpenAPI / Swagger) |
 | Filtros | django-filter |
-| Base de datos | SQLite (desarrollo) |
+| Base de datos | SQLite (o PostgreSQL vía `DATABASE_URL`) |
+| Producción | Gunicorn + WhiteNoise, CORS con django-cors-headers |
+| Despliegue | Render (Blueprint `render.yaml`) |
 | CI | GitHub Actions |
 
 ## Cómo se calcula
@@ -59,7 +61,7 @@ Todas las medidas van en **metros**. El significado de cada medida depende del t
 2. `instalar.bat`: crea el entorno virtual, instala dependencias, crea la base de datos y carga datos de ejemplo.
 3. `ejecutar.bat`: levanta el servidor y abre la documentación en el navegador.
 
-Otros scripts: `ejecutar_tests.bat` (corre los tests), `crear_admin.bat` (crea un usuario para `/admin/`) y `subir_a_github.bat` (publica el repositorio y activa los tests automáticos).
+Otros scripts: `ejecutar_tests.bat` (corre los tests) y `crear_admin.bat` (crea un usuario para `/admin/`).
 
 ### Opción manual (cualquier sistema)
 
@@ -121,6 +123,16 @@ Respuesta (resumida):
 }
 ```
 
+## Despliegue en Render
+
+El archivo `render.yaml` deja el servicio listo para [Render](https://render.com):
+
+1. En Render: **New → Blueprint** y elegir este repositorio.
+2. Render instala dependencias, genera una `SECRET_KEY` segura y levanta la API con Gunicorn.
+3. Variables relevantes: `DEBUG=False`, `CORS_ALLOWED_ORIGINS` (dominios del frontend que pueden consumir la API).
+
+> En el plan gratuito la base SQLite se reinicia con cada despliegue y se recargan los datos demo. Para datos permanentes basta con definir `DATABASE_URL` apuntando a un PostgreSQL.
+
 ## Tests
 
 ```bash
@@ -141,16 +153,15 @@ api-cubicacion-moldajes/
 │   ├── views.py            # ViewSets y endpoint de cálculo rápido
 │   ├── management/commands/cargar_demo.py
 │   └── tests/
-├── scripts/
-│   ├── generar_env.py
-│   └── ci/tests.yml        # Plantilla del workflow de GitHub Actions
+├── scripts/generar_env.py
 ├── .github/workflows/tests.yml
 └── *.bat                   # Scripts de instalación y ejecución para Windows
 ```
 
 ## Próximas mejoras
 
-- [ ] Despliegue en la nube con PostgreSQL
+- [x] Despliegue en la nube (Render)
+- [ ] Base de datos PostgreSQL permanente
 - [ ] Pilares circulares y losas con vanos
 - [ ] Cuantía de acero (kg) por elemento
 - [ ] Exportar resumen a PDF y Excel

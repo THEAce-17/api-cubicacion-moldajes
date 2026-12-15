@@ -18,6 +18,9 @@ rem Activar GitHub Actions (tests automaticos)
 if not exist .github\workflows mkdir .github\workflows
 if not exist .github\workflows\tests.yml copy scripts\ci\tests.yml .github\workflows\tests.yml >nul
 
+set MSG=API REST de cubicacion y moldajes: obras, elementos, JWT, Swagger y tests
+if exist .git set MSG=Actualizacion del proyecto
+
 if exist .git goto ya_iniciado
 git init -b main
 :ya_iniciado
@@ -29,7 +32,7 @@ git config user.email >nul 2>nul
 if errorlevel 1 git config user.email "%USUARIO%@users.noreply.github.com"
 
 git add .
-git commit -m "API REST de cubicacion y moldajes: obras, elementos, JWT, Swagger y tests"
+git commit -m "%MSG%"
 
 git remote get-url origin >nul 2>nul
 if errorlevel 1 git remote add origin https://github.com/%USUARIO%/%REPO%.git
