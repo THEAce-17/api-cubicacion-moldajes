@@ -6,6 +6,10 @@
 ![DRF](https://img.shields.io/badge/Django%20REST%20Framework-3.15%2B-A30000)
 ![Licencia](https://img.shields.io/badge/licencia-MIT-green)
 
+**[Documentación en línea (Swagger)](https://api-cubicacion-moldajes.onrender.com/api/docs/)** · **[Panel en React que la consume](https://theace-17.github.io/panel-obras-react/)**
+
+> Servidor gratuito: la primera visita puede tardar hasta 1 minuto mientras despierta.
+
 API REST para **cubicar elementos de hormigón armado** (losas, muros, pilares, vigas y fundaciones), calcular la **superficie de moldaje** y estimar el **presupuesto** de una obra.
 
 Nace de mi experiencia como maestro y supervisor de moldajes en edificación: la cubicación que normalmente se hace a mano o en planilla, ahora disponible como servicio que cualquier aplicación (web, móvil o planilla) puede consumir.
